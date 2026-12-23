@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrarium</title>
+<meta name="description" content="A tiny living world in a glass jar. It lives on your device and sends nothing anywhere.">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%B1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="game/style.css">
+</head>
+<body>
+<main>
+  <h1>Terrarium</h1>
+  <div id="jar"></div>
+  <p id="status">Waking the jar…</p>
+  <p id="news" aria-live="polite"></p>
+  <button id="mist" type="button">Mist the jar</button>
+  <p id="note">Your jar is saved only on this device. Nothing is sent anywhere.</p>
+  <noscript><p>The jar needs JavaScript switched on in your browser to come alive.</p></noscript>
+</main>
+<script src="game/world.js"></script>
+<script src="game/draw.js"></script>
+<script src="game/app.js"></script>
+</body>
+</html>
