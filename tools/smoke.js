@@ -1,15 +1,14 @@
 // This project's app test (a "smoke test"): the pages that must open, and what each must show.
 // `node kit/check.js` runs it before every merge, and the live look runs the same list against the live
 // address after every merge (kit/guides/proof.md). Belongs to the project: kit updates never touch it.
-// Say how to run the app on a computer with ONE of:
-//   serve: 'public'               a folder of plain files (use '.' when index.html sits at the top)
-//   start: ['node', 'server.js']  a command that starts the app's own server on the PORT it is given
-// Then one line per page. `expect` is a word or a list of words that must be on the page: pick ones that
-// only appear when the page really works (the app's name, a button's label), never a word from an error page.
+// The game is plain files with index.html at the top of the repo, which is also what GitHub Pages serves.
 module.exports = {
-  serve: '',
-  // start: ['node', 'server.js'], port: 4173,
+  serve: '.',
   pages: [
-    // { name: 'Home screen opens', path: '/', expect: ['<the app name>', '<the main button>'] },
+    { name: 'The jar page opens', path: '/', expect: ['<title>Terrarium</title>', 'Mist the jar', 'saved only on this device'] },
+    { name: 'The world rules load', path: '/game/world.js', expect: ['TerrariumWorld', 'The snail tucks into its shell'] },
+    { name: 'The drawing code loads', path: '/game/draw.js', expect: ['TerrariumDraw', 'layer-creature'] },
+    { name: 'The page glue loads', path: '/game/app.js', expect: ['You misted the jar.'] },
+    { name: 'The styles load', path: '/game/style.css', expect: ['#layer-creature'] },
   ],
 };

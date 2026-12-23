@@ -1,0 +1,2 @@
+- The first jar: a fern that grows while the soil is damp, a snail that wanders and hides when it is dry, and a Mist button.
+- The jar is saved on your device and catches up on the time it was closed.
