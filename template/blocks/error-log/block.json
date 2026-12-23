@@ -1,0 +1,37 @@
+{
+  "name": "error-log",
+  "version": 1,
+  "about": "Errors users hit are logged with no personal data and reported by the morning health check.",
+  "provenIn": "Plant-Life (live on Vercel and Supabase, December 2026)",
+  "fits": "An app with server functions in api/ (Vercel) and a Supabase database",
+  "files": {
+    "files/api/_errorlog.js": "api/_errorlog.js",
+    "files/api/log-error.js": "api/log-error.js",
+    "files/api/errors.js": "api/errors.js",
+    "files/public/errors.js": "public/errors.js",
+    "files/supabase/error-log.sql": "supabase/error-log.sql",
+    "files/tools/test-error-log.js": "tools/test-error-log.js"
+  },
+  "env": {
+    "SUPABASE_URL": "the Supabase project address",
+    "SUPABASE_SERVICE_ROLE_KEY": "Supabase's server-only key: never in browser code",
+    "ERROR_LOG_TOKEN": "32 or more random characters; the same value in the host and as a GitHub secret"
+  },
+  "check": [
+    "Error log: clean, no personal data, token-protected, table locked",
+    "node",
+    [
+      "tools/test-error-log.js"
+    ]
+  ],
+  "wire": [
+    "In index.html, before every other script: <script>window.APP_VERSION = '<version>'</script> then <script src=\"/errors.js\"></script> (keep the version equal to package.json).",
+    "Edit the PLACES list in api/_errorlog.js to the place names this app reports, and call window.AppErrors.report('<place>', err) in each important action (save, sign-in, sync). Never pass what the user typed.",
+    "Add a hidden owner-only button that calls window.AppErrors.send('test error', 'test error').",
+    "Turn on the errorlog module (node kit/setup.js enable errorlog) and add the errors check to tools/health.js (kit/guides/error-log.md, part 3), reading /api/errors?days=1 with ERROR_LOG_TOKEN."
+  ],
+  "ownerSteps": [
+    "Run supabase/error-log.sql once in the Supabase SQL editor.",
+    "Make a random ERROR_LOG_TOKEN (32+ characters) and add it in the host's settings and as a GitHub secret, same value."
+  ]
+}

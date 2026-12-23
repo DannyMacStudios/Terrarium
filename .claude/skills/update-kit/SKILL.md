@@ -1,0 +1,12 @@
+---
+name: update-kit
+description: Bring this project's shared kit up to the template's latest version by replacing the kit folder whole. Use when the owner says "update the kit", "update from the template" or the tune-up offers it.
+disable-model-invocation: true
+---
+# Update the kit
+1. Pull `main`. If `docs/migration-tasks.md` is on main, the move to the kit is not finished. If `node kit/setup.js tasks --dry-run` works, run `node kit/setup.js tasks` and ship the file's deletion as its own small pull request first. If this kit is too old to have that command, do the update first, and once it has merged run the command and ship the deletion as its own small pull request. Never put the deletion in the update's pull request: the update must stay a pure kit change. Then work on the branch the session gave you (or `chore/kit-<new version>` if it gave none). The template repo must be attached (`kit.json` templateRepo); if not, ask the owner to add it and stop.
+2. Clone or pull the template, then from this project's folder: `node <template folder>/kit/sync.js <template folder> --dry-run`, then without `--dry-run`. It replaces the kit, removes what the new version dropped, adds any new `kit.json` settings with their defaults (it lists them: check each fits), reinstalls what `kit.json` switches on and lists any new GitHub labels. The dry run lists all of it. Nothing on GitHub changes before the merge: the first session after it creates the labels (its start summary says LABELS MISSING). Project files are never touched, with one exception that the run lists: without the deploy module, the template's unused `DEPLOY_TOKEN` line goes from `.env.example`.
+3. Read the template's `CHANGELOG.md` entries newer than the old version. Anything that needs the owner's choice: walk them through it (`/decide`).
+4. `node kit/check.js` until `ALL GOOD`; a failure is a real difference to fix in project files, never by editing the kit.
+5. Open the pull request listing the version change and any choices made; ship as KIT.md says (after any later push to it, check auto-merge is still on), unless the owner's own message asked you to stop at the pull request (then leave auto-merge off and say so). An update finishes no task: mention issues only as "see #12", never after close, fix or resolve in any form, or merging closes them.
+6. After it merges, if the start summary says OLD FILE NAMES or LABELS MISSING, run `node kit/setup.js fix-issues` or `node kit/setup.js labels`.

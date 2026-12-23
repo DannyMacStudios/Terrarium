@@ -1,0 +1,10 @@
+{
+  "name": "claude-app-template",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Starter kit for apps built with Claude: a lean shared core plus modules per build approach",
+  "scripts": {
+    "check": "node kit/check.js",
+    "prepare": "node kit/session-start.js --quiet"
+  }
+}

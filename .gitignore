@@ -1,0 +1,22 @@
+# Secrets and personal data: NEVER commit these. List your own below.
+.env
+.env.*
+!.env.example
+*.local.json
+credentials.json
+.clasprc.json
+
+# Local and build leftovers
+node_modules/
+# Remove the next line if you deliberately commit build output.
+dist/
+.DS_Store
+Thumbs.db
+*.log
+
+# Health check scratch files (made on GitHub runners)
+health-prev.json
+health-state.json
+health-report.md
+prev.zip
+state.txt

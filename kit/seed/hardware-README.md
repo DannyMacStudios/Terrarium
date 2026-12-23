@@ -1,0 +1,2 @@
+# Hardware spec sheets
+One file per machine this project runs on, made by `node kit/hardware-test.js "<machine name>"` on that machine (and again after any hardware change). Claude plans models, model sizes and heavy settings from these sheets (`kit/guides/hardware.md`). Each sheet ends with a machine-readable copy; the checks make sure it still reads. No serial numbers, user names or network addresses go in here.

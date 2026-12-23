@@ -1,0 +1,49 @@
+name: Bring the answer back to the issue
+
+# WHAT: when someone marks a reply as the answer in a Discussion that open-discussion.yml made, copy that answer
+# onto the issue and take the `needs-input` label off. Claude sessions cannot read Discussions, so this is how
+# they find out what was decided.
+# COST: starts only on `discussion: answered`; skipped (no minutes) unless the discussion came from an issue;
+# no checkout, no setup, timeout-minutes 2. About 1 billed minute per answered question. node kit/check.js
+# fails if any of these limits is loosened.
+on:
+  discussion:
+    types: [answered]
+
+concurrency:
+  group: discussion-answered-${{ github.event.discussion.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  record:
+    if: contains(github.event.discussion.body, 'from-issue:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      DISCUSSION_URL: ${{ github.event.discussion.html_url }}
+      ANSWER_URL: ${{ github.event.answer.html_url }}
+      ANSWERER: ${{ github.event.answer.user.login }}
+      ANSWER: ${{ github.event.answer.body }}
+      DBODY: ${{ github.event.discussion.body }}
+    steps:
+      - name: Copy the answer to the issue
+        run: |
+          set -euo pipefail
+          N=$(printf '%s' "$DBODY" | grep -oE 'from-issue:[0-9]+' | head -1 | cut -d: -f2)
+          [ -n "$N" ] || { echo "No issue number found."; exit 0; }
+          quoted=$(printf '%s' "$ANSWER" | head -c 4000 | sed 's/^/> /')
+          cat > /tmp/answer.md <<BODY
+          **Decision recorded** (answered in $DISCUSSION_URL by \`$ANSWERER\`, [the answer]($ANSWER_URL)):
+
+          $quoted
+
+          The \`needs-input\` label is off. Whoever picks this issue up: log the decision in \`docs/DECISIONS.md\`, then carry on.
+          BODY
+          gh api "repos/$REPO/issues/$N/comments" -F body=@/tmp/answer.md >/dev/null
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/needs-input" >/dev/null || true

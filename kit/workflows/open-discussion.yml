@@ -1,0 +1,119 @@
+name: Open a discussion for a question
+
+# WHAT: when an issue gets the `needs-input` label, open a GitHub Discussion for it, @-mention the stakeholders,
+# carry over the P1/P2/P3 rank, and link the two both ways. Then discussion-answered.yml brings the answer back.
+# WHY AUTOMATIC: Claude sessions cannot create Discussions (GitHub only allows it through GraphQL, which they
+# cannot reach), and a click-to-run step is the kind of thing that gets forgotten.
+# COST:
+#   - it starts only on `issues: labeled`, and the job is SKIPPED (no minutes) unless the label is needs-input;
+#   - no checkout, no setup, no downloads: just the `gh` tool already on the runner; about 10 seconds = 1 billed minute;
+#   - timeout-minutes 2, and one run per issue at a time. No schedule, no polling, no reminders.
+#   - one question = about 1 minute. Fifty questions a month = 50 of the 2,000 free minutes.
+# node kit/check.js fails if any of these limits is loosened. Retry by hand: Actions > Run workflow > issue number.
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Issue number to open a discussion for'
+        required: true
+
+concurrency:
+  group: open-discussion-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  discussions: write
+
+jobs:
+  open:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'needs-input'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      N: ${{ github.event.issue.number || inputs.issue_number }}
+      CATEGORY: "${{ vars.DISCUSSION_CATEGORY || 'Q&A' }}"
+    steps:
+      - name: Open the discussion
+        run: |
+          set -euo pipefail
+          issue=$(gh api "repos/$REPO/issues/$N")
+          if [ -n "$(jq -r '.pull_request // empty' <<<"$issue")" ]; then echo "That is a pull request, skipping."; exit 0; fi
+          done_before=$(gh api --paginate "repos/$REPO/issues/$N/comments" --jq '.[].body' | grep -c 'discussion-opened' || true)
+          if [ "$done_before" != "0" ]; then echo "Already opened for #$N."; exit 0; fi
+
+          title=$(jq -r '.title' <<<"$issue")
+          url=$(jq -r '.html_url' <<<"$issue")
+          body=$(jq -r '.body // ""' <<<"$issue" | head -c 6000)
+          labels=" $(jq -r '[.labels[].name] | join(" ")' <<<"$issue") "
+
+          # Rank: the issue's P label (set only by an owner). No label: use the "Suggested rank:" line, marked as a suggestion.
+          rank=""; note=""
+          for p in P1 P2 P3; do case "$labels" in *" $p "*) rank=$p; break;; esac; done
+          if [ -z "$rank" ]; then
+            s=$(printf '%s' "$body" | grep -oiE 'suggested rank:[^P]*P[123]' | grep -oE 'P[123]' | head -1 || true)
+            if [ -n "$s" ]; then rank=$s; note=" (suggested, an owner confirms by adding the label to the issue)"
+            else note=" (not ranked yet: an owner adds P1, P2 or P3 to the issue)"; fi
+          fi
+          case "$rank" in
+            P1) meaning="Blocking: work is stopped, or data, money or safety is at risk"; days=2;;
+            P2) meaning="Soon: it blocks the next set of tasks"; days=7;;
+            P3) meaning="Whenever: nice to settle, nothing waits on it"; days=14;;
+            *)  meaning="Not ranked yet"; days=7;;
+          esac
+          due=$(date -u -d "+$days days" +%F)
+
+          # Stakeholders: whoever opened the issue, whoever is assigned, and the logins in .github/STAKEHOLDERS.
+          people=$( { jq -r '.user.login, (.assignees[].login)' <<<"$issue"
+                      gh api "repos/$REPO/contents/.github/STAKEHOLDERS" --jq .content 2>/dev/null | base64 -d 2>/dev/null | sed 's/#.*//' | tr -s ' ,\n' '\n' || true
+                    } | sed 's/^@//' | grep -E '^[A-Za-z0-9-]+$' | sort -u | sed 's/^/@/' | tr '\n' ' ')
+
+          tag="${rank:-unranked}"
+          dtitle="[$tag] $title (#$N)"
+          cat > /tmp/discussion.md <<BODY
+          <!-- from-issue:$N -->
+          **Rank:** ${rank:-Unranked}$note
+          **Meaning:** $meaning
+          **Answer wanted by:** $due
+          **From issue:** $url
+          **We need:** ${people:-an owner}
+
+          ---
+
+          $body
+
+          ---
+
+          **How to answer:** reply below. An owner clicks **Mark as answer** on the reply that settles it. That reply is the decision: it is copied onto the issue and the \`needs-input\` label comes off by itself.
+          **If nobody answers:** P1 waits for a person and shows up at the top of every Claude session. P2 and P3 go ahead with the recommended default after the date above, and the choice is logged as "default applied". Anyone can reopen it.
+          BODY
+
+          meta=$(gh api graphql -f query='query($o:String!,$n:String!){repository(owner:$o,name:$n){id discussionCategories(first:50){nodes{id name}} labels(first:100){nodes{id name}}}}' -f o="${REPO%/*}" -f n="${REPO#*/}")
+          repo_id=$(jq -r '.data.repository.id' <<<"$meta")
+          cat_id=$(jq -r --arg c "$CATEGORY" '.data.repository.discussionCategories.nodes[] | select(.name==$c) | .id' <<<"$meta" | head -1)
+          if [ -z "$cat_id" ]; then
+            gh api "repos/$REPO/issues/$N/comments" -f body="Could not open a discussion: Discussions are off, or there is no category called \"$CATEGORY\". An owner: Settings > General > Features > tick Discussions, then re-run this workflow with issue number $N."
+            exit 1
+          fi
+          res=$(gh api graphql -f query='mutation($r:ID!,$c:ID!,$t:String!,$b:String!){createDiscussion(input:{repositoryId:$r,categoryId:$c,title:$t,body:$b}){discussion{id url}}}' -f r="$repo_id" -f c="$cat_id" -f t="$dtitle" -f b="$(cat /tmp/discussion.md)")
+          did=$(jq -r '.data.createDiscussion.discussion.id' <<<"$res")
+          durl=$(jq -r '.data.createDiscussion.discussion.url' <<<"$res")
+
+          for name in needs-input "$rank"; do
+            [ -n "$name" ] || continue
+            lid=$(jq -r --arg l "$name" '.data.repository.labels.nodes[] | select(.name==$l) | .id' <<<"$meta" | head -1)
+            [ -n "$lid" ] && gh api graphql -f query='mutation($d:ID!,$l:ID!){addLabelsToLabelable(input:{labelableId:$d,labelIds:[$l]}){clientMutationId}}' -f d="$did" -f l="$lid" >/dev/null || true
+          done
+
+          cat > /tmp/opened.md <<BODY
+          <!-- discussion-opened -->
+          Discussion opened: $durl
+          Rank: ${rank:-unranked}. Answer wanted by $due. Asked: ${people:-an owner}
+          Answer it there; the accepted answer will be copied back here.
+          BODY
+          gh api "repos/$REPO/issues/$N/comments" -F body=@/tmp/opened.md >/dev/null

@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// Push guard: Git runs this just before every `git push`. It refuses the push if
+//   1. it would change `main` (main changes only by merging a pull request on GitHub), or
+//   2. the checks (node kit/check.js) do not say ALL GOOD.
+// Switched on by kit/session-start.js (`git config core.hooksPath .githooks`). The PR check on GitHub
+// runs the same checks, so this guard saves a round trip rather than being the only line of defence.
+// Owner-only emergency override: `git push --no-verify`. Kit file: replaced by updates.
+const { spawnSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ZERO = /^0+$/;
+const PROTECTED = ['refs/heads/main', 'refs/heads/master'];
+// Git tells the hook what is being pushed, one line each: <local ref> <local sha> <remote ref> <remote sha>
+const lines = fs.readFileSync(0, 'utf8').split('\n').filter(Boolean).map(l => l.split(' '));
+
+const toMain = lines.filter(([, , remoteRef]) => PROTECTED.includes(remoteRef));
+if (toMain.length) {
+  console.error('\nPUSH REFUSED: this would change main. Push your work to its own branch instead:');
+  console.error('    git push -u origin <your-branch-name>\nmain changes only by merging a pull request on GitHub.\n');
+  process.exit(1);
+}
+
+// Deleting a branch pushes no new code, so there is nothing to check.
+if (lines.length && lines.every(([, localSha]) => ZERO.test(localSha))) process.exit(0);
+
+const check = path.join(__dirname, '..', 'kit', 'check.js');
+const r = spawnSync(process.execPath, [check], { stdio: 'inherit' });
+if (r.status !== 0) {
+  console.error('\nPUSH REFUSED: the checks did not pass. Fix the cause (never weaken a check), then push again.\n');
+  process.exit(1);
+}

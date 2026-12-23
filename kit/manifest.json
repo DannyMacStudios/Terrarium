@@ -1,0 +1,164 @@
+{
+  "kit": "claude-app-template",
+  "version": "1.3.0",
+  "_what": "The shared kit. `owned` paths belong to the kit and are replaced whole by `node kit/sync.js`. Everything in kit/ is inert until a stack or module installs it outside kit/ (`node kit/setup.js apply`). Files not listed here belong to the project and are never touched.",
+  "owned": [
+    "kit/",
+    ".claude/settings.json",
+    ".claude/skills/next/",
+    ".claude/skills/decide/",
+    ".claude/skills/kickoff/",
+    ".claude/skills/release/",
+    ".claude/skills/tune-up/",
+    ".claude/skills/update-kit/",
+    ".claude/skills/crash-course/",
+    ".githooks/pre-push",
+    ".github/rulesets/protect-main.json",
+    ".github/pull_request_template.md",
+    ".github/ISSUE_TEMPLATE/task.md"
+  ],
+  "stacks": {
+    "node": {
+      "install": {
+        "kit/workflows/pr-check-node.yml": ".github/workflows/pr-check.yml"
+      }
+    },
+    "python": {
+      "install": {
+        "kit/workflows/pr-check-python.yml": ".github/workflows/pr-check.yml"
+      }
+    }
+  },
+  "approaches": {
+    "web-previews": {
+      "about": "Phone web app on a host with branch previews and rollback (Vercel, Cloudflare Pages, Netlify)",
+      "modules": []
+    },
+    "web-no-previews": {
+      "about": "App on a host without previews or rollback (Apps Script, app stores)",
+      "modules": [
+        "deploy"
+      ]
+    },
+    "scheduled": {
+      "about": "A job or bot that runs on a timer",
+      "modules": [
+        "scheduled"
+      ]
+    },
+    "own-machines": {
+      "about": "Runs on the owner's own computers (local AI, desktop app)",
+      "modules": [
+        "hardware"
+      ]
+    },
+    "tool": {
+      "about": "A script, tool or library",
+      "modules": []
+    }
+  },
+  "modules": {
+    "health": {
+      "about": "Daily check of what is live, quiet until then; switched on by `node kit/setup.js go-live`.",
+      "install": {
+        "kit/workflows/health-check.yml": ".github/workflows/health-check.yml"
+      },
+      "seed": {
+        "kit/seed/health.js": "tools/health.js"
+      }
+    },
+    "errorlog": {
+      "about": "Errors users hit, logged without personal data, reported by the health check (kit/guides/error-log.md).",
+      "install": {},
+      "seed": {}
+    },
+    "deploy": {
+      "about": "Beta, promote and rollback by click, for hosts without previews or rollback.",
+      "install": {
+        "kit/workflows/check-and-deploy.yml": ".github/workflows/check-and-deploy.yml"
+      },
+      "seed": {
+        "kit/seed/deploy.js": "tools/deploy.js"
+      }
+    },
+    "scheduled": {
+      "about": "Timed jobs on the host's free scheduler first; a budgeted Actions schedule only if there is none (kit/guides/scheduled.md).",
+      "install": {},
+      "seed": {}
+    },
+    "hardware": {
+      "about": "Spec sheets for the owner's own machines, read before picking models or heavy settings.",
+      "install": {},
+      "seed": {
+        "kit/seed/hardware-README.md": "docs/hardware/README.md"
+      }
+    },
+    "team": {
+      "about": "Several people writing code: claims, questions as ranked Discussions, a weekday nudge, review requests.",
+      "install": {
+        "kit/workflows/open-discussion.yml": ".github/workflows/open-discussion.yml",
+        "kit/workflows/discussion-answered.yml": ".github/workflows/discussion-answered.yml",
+        "kit/workflows/triage-sweep.yml": ".github/workflows/triage-sweep.yml",
+        "kit/workflows/question.md": ".github/ISSUE_TEMPLATE/question.md"
+      },
+      "seed": {
+        "kit/seed/CODEOWNERS": ".github/CODEOWNERS",
+        "kit/seed/STAKEHOLDERS": ".github/STAKEHOLDERS"
+      }
+    },
+    "selfship": {
+      "about": "The app opens a GitHub issue for what its own AI can't settle; a Claude Code scheduled task writes it in one folder and its pull request merges itself (kit/guides/self-ship.md). Off unless turned on.",
+      "install": {},
+      "seed": {
+        "kit/seed/self-ship-writer.md": "docs/SELF-SHIP-WRITER.md",
+        "kit/seed/open-request.js": "tools/open-request.js"
+      }
+    }
+  },
+  "labels": {
+    "P1": [
+      "b60205",
+      "Do first: blocking, or data, money or safety at risk"
+    ],
+    "P2": [
+      "d93f0b",
+      "Soon"
+    ],
+    "P3": [
+      "fbca04",
+      "Whenever"
+    ],
+    "small": [
+      "c5def5",
+      "Little reading and little code: batched with up to 3 others"
+    ],
+    "claude-ready": [
+      "0e8a16",
+      "An agent can finish it alone: code or text only, provable by a command"
+    ],
+    "in-progress": [
+      "1d76db",
+      "A window is working on it right now"
+    ],
+    "blocked": [
+      "000000",
+      "Waits on another issue"
+    ],
+    "checkpoint": [
+      "5319e7",
+      "Stop coding: plan the next set with the owner"
+    ],
+    "parked": [
+      "bfdadc",
+      "An idea for later, not scheduled"
+    ],
+    "needs-input": [
+      "e99695",
+      "Waits on a person's answer"
+    ],
+    "owner-step": [
+      "fef2c0",
+      "A step only the owner can do (a sign-up, a setting, a key): never a Claude task"
+    ]
+  }
+}

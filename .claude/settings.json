@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/kit/session-start.js\"", "timeout": 45 } ] }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(node kit/check.js)",
+      "Bash(node kit/live-look.js:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git fetch:*)",
+      "Bash(git branch:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/credentials.json)"
+    ]
+  }
+}

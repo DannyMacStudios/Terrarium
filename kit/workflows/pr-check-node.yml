@@ -1,0 +1,34 @@
+name: PR check
+
+# Runs `node kit/check.js` on every pull request, so a merge never depends on a laptop's push guard.
+# The job is named "Checks pass"; the "Protect main" ruleset waits for it, and auto-merge uses it.
+# Cost: about 1 minute per push to an open pull request. Never `push` (it would run everything twice),
+# a newer push cancels the older run, drafts are skipped, no browsers. node kit/check.js enforces this.
+# No path filters on purpose: a required check that is skipped waits forever and blocks the merge.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Checks pass
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install libraries (only if the project has any)
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci --ignore-scripts
+      - name: Run every check
+        run: node kit/check.js

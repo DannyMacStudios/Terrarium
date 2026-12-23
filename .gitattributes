@@ -1,0 +1,10 @@
+# Store every text file with the same line endings (LF), whatever computer edits it.
+# 📘 Windows and Mac/Linux end lines differently; without this, one edit on Windows can make
+# every line of a file look changed, which hides the real change and causes merge conflicts.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary

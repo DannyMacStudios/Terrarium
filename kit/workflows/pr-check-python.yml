@@ -1,0 +1,34 @@
+name: PR check
+
+# Runs `node kit/check.js` on every pull request (the kit's checks are Node; the project's own Python
+# checks are in tools/checks.js). The job is named "Checks pass"; the "Protect main" ruleset waits for it.
+# Cost: about 1 to 2 minutes per push to an open pull request. Never `push`, a newer push cancels the
+# older run, drafts are skipped, no browsers. node kit/check.js enforces this.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Checks pass
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install libraries (only if the project has any)
+        if: hashFiles('requirements.txt') != ''
+        run: pip install -r requirements.txt
+      - name: Run every check
+        run: node kit/check.js

@@ -1,0 +1,24 @@
+{
+  "_what": "This project's settings, read by every kit script. Claude fills it in at kickoff; change it on purpose and log why in docs/DECISIONS.md. The kit itself (kit/, .claude/, .githooks/) is replaced by updates; this file never is.",
+  "templateRepo": "DannyMacStudios/claude-app-template",
+  "kitVersion": "1.3.0",
+  "project": {
+    "name": "",
+    "summary": ""
+  },
+  "approach": "",
+  "stack": "node",
+  "team": false,
+  "modules": [],
+  "notTasks": [
+    "owner-step"
+  ],
+  "goLive": "on-green",
+  "live": false,
+  "liveUrl": "",
+  "use": "",
+  "owner": "",
+  "onboarded": [],
+  "lastTuneUp": "",
+  "workflowBudget": {}
+}

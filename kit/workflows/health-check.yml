@@ -1,0 +1,65 @@
+name: Daily health check
+
+# Installed only once the project is live (kit/guides/health.md), so it costs nothing before then.
+# Each morning it runs kit/health-check.js against tools/health.js. A problem is reported only when the
+# same check failed on the previous run too (a check marked alert: 'now' is reported that morning); then it opens (or adds to) one issue, which reaches the
+# owner by email and the GitHub phone app. When everything passes again, it closes that issue itself.
+# Cost: about 1 minute a day (roughly 30 a month). Limits are enforced by node kit/check.js.
+on:
+  schedule:
+    - cron: '0 12 * * *'   # 12:00 UTC = 7 AM Eastern in winter. GitHub may start it a little late.
+  workflow_dispatch:
+
+concurrency:
+  group: health-check
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  actions: read             # to read the previous run's log (which checks failed)
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read which checks failed on the previous run (from its log, no extra actions)
+        run: |
+          echo '{"failed":[]}' > health-prev.json
+          prev=$(gh api "repos/$REPO/actions/workflows/health-check.yml/runs?status=completed&per_page=5" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)][0].id // empty" || true)
+          if [ -n "$prev" ] && gh api "repos/$REPO/actions/runs/$prev/logs" > prev.zip 2>/dev/null; then
+            unzip -p prev.zip 2>/dev/null | grep -o 'HEALTH-STATE: .*' | tail -1 | sed 's/^HEALTH-STATE: //' > state.txt || true
+            [ -s state.txt ] && cp state.txt health-prev.json
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install (only if the checks need libraries)
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci --ignore-scripts
+      - name: Run the health checks
+        id: run
+        env:
+          HEALTH_REPORT: health-report.md
+          # The repository's secrets, so tools/health.js can name any of them as ${NAME} without editing this
+          # file. Only this scheduled job on main sees them, and the engine hides every value it uses.
+          HEALTH_SECRETS: ${{ toJSON(secrets) }}
+        run: node kit/health-check.js
+      - name: Tell the owner (two failures in a row, or a check marked now)
+        if: failure()
+        run: |
+          [ -f health-report.md ] || printf 'The health check could not finish. Details: %s\n' "$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" > health-report.md
+          gh label create health-check --color D93F0B --description "The daily health check found a problem" --force -R "$REPO"
+          open=$(gh issue list -R "$REPO" --label health-check --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" -R "$REPO" --body-file health-report.md
+          else gh issue create -R "$REPO" --title "Health check: something broke ($(date -u +%F))" --label health-check --body-file health-report.md; fi
+      - name: All clear closes the open issue
+        if: success()
+        run: |
+          open=$(gh issue list -R "$REPO" --label health-check --state open --json number --jq '.[0].number')
+          [ -z "$open" ] || gh issue close "$open" -R "$REPO" --comment "All checks pass again ($(date -u +%F)). Closed by the health check."

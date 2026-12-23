@@ -1,0 +1,92 @@
+name: Check and deploy
+
+on:
+  # Mode A (automatic checks). Uncomment these two lines to run `check` on every push and pull request:
+  # push:
+  # pull_request:
+  workflow_dispatch:            # Mode B and always: lets you start it from the Actions tab by clicking Run workflow
+    inputs:
+      target:
+        description: 'check-only = just run the checks. beta = publish to the test copy. promote = publish to real users (only if beta holds this version). rollback = put the previous good version back for real users'
+        type: choice
+        options: [check-only, beta, promote, rollback]
+        default: check-only
+      version:
+        description: 'Rollback only: the version to put back, like 1.4.0. Leave empty for the one before the current release.'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Rehearsal only: do everything except the final upload. Untick to really publish.'
+        type: boolean
+        default: true
+
+# Never let two runs of the same branch overlap.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10   # a hung job would otherwise bill up to 360 minutes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22        # <PLACEHOLDER: match your project>
+          cache: npm
+      - run: npm ci --ignore-scripts               # <PLACEHOLDER: your install command>
+      - name: Run every check
+        run: node kit/check.js
+
+  deploy:
+    needs: check                  # never deploys unless the checks passed
+    # Publishing only ever happens from a manual click, and only from main.
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'check-only' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15   # a hung job would otherwise bill up to 360 minutes
+    # Each environment can hold its own secrets (and, on paid plans, require an approver).
+    # Free plan + private repo: environments and their secrets are not available. Use repository
+    # secrets with different names for beta and stable instead (kit/guides/deploy.md).
+    environment: ${{ inputs.target == 'beta' && 'beta' || 'stable' }}
+    permissions:
+      contents: write             # needed so the promote step can save the version tag
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # full history and tags, so the script can see which versions are out
+      - name: Rollback only - switch to the version being put back
+        if: inputs.target == 'rollback'
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          # 📘 Each release to real users is saved as a tag (v1.4.0). Rolling back = publishing an older tag again.
+          if [ -n "$WANTED" ]; then tag="v${WANTED#v}"; else tag=$(git tag --list 'v*' --sort=-v:refname | sed -n 2p); fi
+          if [ -z "$tag" ] || ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::No earlier released version to put back (looked for '${tag:-a second v* tag}'). Use the host's own version history instead (kit/guides/deploy.md)."
+            exit 1
+          fi
+          echo "Putting back $tag"
+          git checkout --quiet "$tag"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Re-run the checks on exactly what will be published
+        run: node kit/check.js
+      - name: Publish (beta, or promote)
+        env:
+          # Secrets come from the chosen environment. Add the ones your deploy script needs.
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: |
+          if [ ! -f tools/deploy.js ]; then
+            echo "::error::There is no tools/deploy.js yet, so nothing was published. Write one for your host first (kit/guides/deploy.md)."
+            exit 1
+          fi
+          # Rollback publishes the checked-out older version to stable WITHOUT the beta step, and must not
+          # move the version tags. Your deploy script handles --target rollback (kit/guides/deploy.md).
+          node tools/deploy.js --target ${{ inputs.target }} ${{ inputs.dry_run && '--dry-run' || '' }}
