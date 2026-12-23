@@ -1,8 +1,8 @@
 {
-  "name": "claude-app-template",
-  "version": "1.3.0",
+  "name": "terrarium",
+  "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for apps built with Claude: a lean shared core plus modules per build approach",
+  "description": "A tiny living world in a glass jar that grows a little every work window. It runs entirely on the player's own device.",
   "scripts": {
     "check": "node kit/check.js",
     "prepare": "node kit/session-start.js --quiet"

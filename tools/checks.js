@@ -1,4 +1,8 @@
-// The template's own checks. A new project gets a blank copy of this file (kit/seed/checks.js) at kickoff.
+// This project's own checks. `node kit/check.js` runs these after the kit's shared checks.
+// Belongs to the project: kit updates never touch it. Each step is [name, command, [arguments]].
+// 📘 A check is a command that exits with 0 when all is well. Add one for each rule in RULES.md you can test.
 module.exports = [
-  ['Every build approach sets up cleanly (template self-test)', 'node', ['template/test-approaches.js']],
+  // ['Build', 'npm', ['run', 'build']],
+  // ['Unit tests', 'npm', ['test', '--silent']],
+  // ['Python tests', 'python', ['-m', 'pytest', '-q']],
 ];
