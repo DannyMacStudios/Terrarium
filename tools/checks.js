@@ -4,4 +4,5 @@
 module.exports = [
   ['The world keeps its rules (soil, fern, snail, catching up, saving, drawing, no internet)', 'node', ['--test', 'game/world.test.js']],
   ['The page starts, paints, mists, saves and comes back (stand-in browser)', 'node', ['--test', 'game/app.test.js']],
+  ['The scorecard can be measured', 'node', ['tools/scorecard.js']],
 ];
